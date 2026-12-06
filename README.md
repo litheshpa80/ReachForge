@@ -7,7 +7,7 @@ A research-first cold outreach MVP for discovering Indian startup founders and d
 ## Features
 
 - Candidate profile form and PDF text extraction with PyMuPDF
-- SQLite database seeded with 12 Indian startups and 29 founder profiles
+- SQLite for local development and persistent Supabase PostgreSQL in production, seeded with 12 Indian startups and 29 founder profiles
 - Startup and founder discovery with search and sector filtering
 - Evidence-backed founder detail panel with company context, match reasons and source links
 - Transparent keyword-overlap match scores and visible matching terms
@@ -99,9 +99,10 @@ Test sending is permitted only to the configured `SMTP_USER` address and the sub
 - Deploy the Next.js frontend from the `frontend/` directory on Vercel.
 - The production frontend is protected by shared Basic Authentication and forwards API requests through a server-side route; the API token is not exposed to browser code.
 - Set `BACKEND_URL`, `BACKEND_ACCESS_TOKEN`, `DEMO_USERNAME` and `DEMO_PASSWORD` in Vercel. Render generates `API_ACCESS_TOKEN` for the backend.
+- Add DATABASE_URL in Render with the Supabase Session pooler connection string so hosted profiles, drafts and events persist.
 - Follow `docs/deployment.md` for the full setup and verification steps.
 
-**Hosted-demo warning:** The MVP still uses one shared SQLite database with no per-user isolation. Anyone with the demo credentials can see or change the same profile, drafts and event log. Use dummy information only. Render's free filesystem is temporary, so profile/draft/event data is lost when the free API service restarts or spins down. The seeded startup/founder sample is recreated automatically.
+**Hosted-demo warning:** The hosted API now uses persistent Supabase PostgreSQL, while local development defaults to SQLite. The MVP still has one shared database with no per-user isolation. Anyone with the demo credentials can see or change the same profile, drafts and event log. Use dummy information only. The startup/founder sample is seeded automatically when the database is empty.
 
 ## Tests
 

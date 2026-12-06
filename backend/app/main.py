@@ -24,8 +24,8 @@ from .models import EmailDraft, Founder, OutreachEvent, Startup, UserProfile
 from .schemas import EmailIn, EventIn, ProfileIn
 from .seed import seed_if_empty
 
-# Optional local settings. Real credentials belong in backend/.env, which is gitignored.
-load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+# Load optional local settings for Gemini/SMTP. Database settings are loaded by database.py.
+load_dotenv(Path(__file__).resolve().parents[1] / '.env')
 
 
 @asynccontextmanager
