@@ -319,12 +319,12 @@ def generate_email(founder_id: int, db: Session = Depends(get_db)):
     subject = f"Exploring opportunities at {founder.startup.name}"
     body = (
         f"Hi {founder.name.split()[0]},\n\n"
-        f"IÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢m {name}, and IÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢m reaching out because IÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢m interested in the work happening at "
+        f"My name is {name}, and I'm reaching out because I'm interested in the work happening at "
         f"{founder.startup.name}. I noticed your team works in "
-        f"{founder.startup.sector.lower()}, an area IÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢m keen to learn and contribute in.\n\n"
-        f"My background includes {skills}. IÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢d appreciate the chance to learn whether there may "
+        f"{founder.startup.sector.lower()}, an area I'm keen to learn about and contribute to.\n\n"
+        f"My background includes {skills}. I'd appreciate the chance to learn whether there may "
         f"be an opportunity to contribute to your team, particularly in a role where I can apply "
-        f"these skills and grow.\n\n"
+        f"these skills and continue growing.\n\n"
         f"Would you be open to a brief conversation?\n\nBest,\n{name}"
     )
     return {
