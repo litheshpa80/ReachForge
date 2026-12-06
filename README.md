@@ -89,6 +89,16 @@ SMTP_PASSWORD=your-app-password
 
 Test sending is permitted only to the configured `SMTP_USER` address and the subject is prefixed with `[ReachForge TEST]`. Founder outreach is disabled. Never put real credentials in Git.
 
+## Deployment
+
+- `render.yaml` defines the FastAPI API service for Render.
+- Deploy the Next.js frontend from the `frontend/` directory on Vercel.
+- The production frontend is protected by shared Basic Authentication and forwards API requests through a server-side route; the API token is not exposed to browser code.
+- Set `BACKEND_URL`, `BACKEND_ACCESS_TOKEN`, `DEMO_USERNAME` and `DEMO_PASSWORD` in Vercel. Render generates `API_ACCESS_TOKEN` for the backend.
+- Follow `docs/deployment.md` for the full setup and verification steps.
+
+**Hosted-demo warning:** The MVP still uses one shared SQLite database with no per-user isolation. Anyone with the demo credentials can see or change the same profile, drafts and event log. Use dummy information only. Render's free filesystem is temporary, so profile/draft/event data is lost when the free API service restarts or spins down. The seeded startup/founder sample is recreated automatically.
+
 ## Tests
 
 From the backend folder:

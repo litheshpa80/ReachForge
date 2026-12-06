@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Activity, ArrowUpRight, BarChart3, Building2, ChevronRight, CircleHelp, FileText, LayoutDashboard, Mail, Plus, Search, Settings2, Sparkles, Upload, Users, X, Send, Save, RefreshCw, ExternalLink, CheckCircle2, Clock3 } from "lucide-react";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+const API = ""; // Calls go through the same-origin Next.js server-side API proxy.
 type Founder = {id:number;name:string;role:string;email:string|null;email_status:string;startup_id:number;startup:string;sector:string;city:string;description:string;website:string;source_url:string;evidence_url:string;score:number;match_reasons:string[]};
 type Startup = {id:number;name:string;sector:string;city:string;founded_year:number;description:string;website:string;source_url:string;founders:{id:number;name:string;role:string;email:string|null;email_status:string}[]};
 type Draft = {id:number;founder_id:number;subject:string;body:string;status:string;created_at:string};

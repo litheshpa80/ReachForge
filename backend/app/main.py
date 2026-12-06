@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import secrets
 import smtplib
 import urllib.error
 import urllib.request
@@ -14,6 +15,7 @@ import fitz
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
@@ -51,6 +53,16 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.middleware("http")
+async def require_api_access_token(request, call_next):
+    """Require the server-side proxy token for API access when configured."""
+    configured_token = os.getenv("API_ACCESS_TOKEN", "").strip()
+    if configured_token and request.url.path.startswith("/api/") and request.url.path != "/api/health":
+        supplied_token = request.headers.get("x-reachforge-token", "")
+        if not secrets.compare_digest(supplied_token, configured_token):
+            return JSONResponse(status_code=401, content={"detail": "Unauthorized"})
+    return await call_next(request)
 
 def _ollama_email(profile: UserProfile, founder: Founder) -> dict | None:
     """Use local Ollama to select a profile skill; assemble the draft from known facts."""
