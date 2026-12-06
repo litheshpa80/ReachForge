@@ -64,6 +64,108 @@ async def require_api_access_token(request, call_next):
             return JSONResponse(status_code=401, content={"detail": "Unauthorized"})
     return await call_next(request)
 
+def _gemini_email(profile: UserProfile, founder: Founder) -> dict | None:
+    """Generate a grounded draft with Gemini using minimal, anonymized profile context."""
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return None
+
+    model = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite").strip()
+    startup = founder.startup
+    # Do not send the candidate's name, resume text, contact details, or local database IDs.
+    facts = {
+        "candidate_education": profile.education,
+        "candidate_skills": profile.skills,
+        "candidate_experience_summary": profile.experience,
+        "candidate_interests": profile.interests,
+        "company_name": startup.name,
+        "company_sector": startup.sector,
+        "company_description": startup.description,
+        "founder_first_name": founder.name.split()[0],
+        "founder_public_role": founder.role,
+    }
+    prompt = (
+        "Write a concise, professional first-contact email draft for a candidate who wants to learn "
+        "about possible opportunities at the company. Use only the facts in the supplied JSON. "
+        "Do not invent achievements, qualifications, projects, metrics, job openings, hiring activity, "
+        "a personal relationship, or facts about the founder beyond their supplied public name and role. "
+        "Do not claim the candidate has used the company's product unless the facts explicitly say so. "
+        "Relate the candidate's actual listed skills or experience to the company's stated sector/description. "
+        "Keep the message natural, specific, respectful, and under 170 words. "
+        "Return only JSON with exactly two string fields: subject and body. "
+        "Address the founder by first name. End the body with 'Best,\\n[Candidate]' exactly; "
+        "the application will replace [Candidate] with the candidate's name after generation. "
+        f"FACTS: {json.dumps(facts, ensure_ascii=False)}"
+    )
+    payload = json.dumps({
+        "system_instruction": {
+            "parts": [{
+                "text": "You are a careful professional email-writing assistant. Ground every claim in the given facts."
+            }]
+        },
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "responseMimeType": "application/json",
+            "temperature": 0.35,
+            "maxOutputTokens": 650,
+        },
+    }).encode("utf-8")
+    endpoint = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"{model}:generateContent"
+    )
+    request = urllib.request.Request(
+        endpoint,
+        data=payload,
+        headers={
+            "Content-Type": "application/json",
+            "x-goog-api-key": api_key,
+        },
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=45) as response:
+            result = json.loads(response.read().decode("utf-8"))
+        text = result["candidates"][0]["content"]["parts"][0]["text"]
+        generated = json.loads(text)
+        subject = str(generated.get("subject", "")).strip()
+        body = str(generated.get("body", "")).strip()
+        if not subject or not body or len(subject) > 250 or len(body) > 3000:
+            raise ValueError("Gemini returned an empty or oversized email draft")
+
+        candidate_name = profile.name.strip() or "Candidate"
+        body = body.replace("[Candidate]", candidate_name)
+        if "[Candidate]" in body:
+            raise ValueError("Gemini left an unresolved candidate placeholder")
+        if candidate_name not in body:
+            body = body.rstrip() + f"\\n\\nBest,\\n{candidate_name}"
+
+        return {
+            "subject": subject,
+            "body": body,
+            "generation_mode": f"gemini:{model}",
+            "note": (
+                "Generated with Gemini using the candidate's skills, experience summary, interests, "
+                "and sourced company context. Candidate name and resume text were not sent to the model. "
+                "Review every statement before saving."
+            ),
+        }
+    except urllib.error.HTTPError as exc:
+        try:
+            detail = exc.read().decode("utf-8", errors="replace")[:350]
+        except Exception:
+            detail = ""
+        print(
+            f"[ReachForge Gemini] API returned HTTP {exc.code}: {detail}",
+            flush=True,
+        )
+        return None
+    except (OSError, ValueError, KeyError, IndexError, TypeError, urllib.error.URLError, TimeoutError) as exc:
+        print("[ReachForge Gemini] Generation unavailable or invalid output:", repr(exc), flush=True)
+        return None
+
+
 def _ollama_email(profile: UserProfile, founder: Founder) -> dict | None:
     """Use local Ollama to select a profile skill; assemble the draft from known facts."""
     model = os.getenv("OLLAMA_MODEL", "").strip()
@@ -306,6 +408,10 @@ def generate_email(founder_id: int, db: Session = Depends(get_db)):
     profile = db.query(UserProfile).first()
     if not profile:
         raise HTTPException(400, "Save your profile first")
+
+    hosted_draft = _gemini_email(profile, founder)
+    if hosted_draft:
+        return hosted_draft
 
     local_draft = _ollama_email(profile, founder)
     if local_draft:

@@ -11,7 +11,7 @@ A research-first cold outreach MVP for discovering Indian startup founders and d
 - Startup and founder discovery with search and sector filtering
 - Evidence-backed founder detail panel with company context, match reasons and source links
 - Transparent keyword-overlap match scores and visible matching terms
-- Personalized email drafts: optional local Ollama skill selection, with deterministic no-key fallback
+- Hosted Gemini email drafting (server-side API key), optional local Ollama fallback, and deterministic no-key fallback
 - Editable and saveable email drafts
 - Optional SMTP test send, restricted to the configured sender address
 - Outreach event log and dashboard
@@ -22,7 +22,7 @@ A research-first cold outreach MVP for discovering Indian startup founders and d
 - Python 3.10+
 - Node.js 20.9+
 - npm
-- Optional: Ollama and a local model for local LLM drafting
+- Optional: Gemini API key for hosted AI drafting; Ollama and a local model for local LLM drafting
 
 ## Run locally on Windows (PowerShell)
 
@@ -60,9 +60,13 @@ npm run build
 npm start
 ```
 
-### 3. Optional local AI with Ollama
+### 3. Optional hosted AI with Gemini
 
-The backend uses a deterministic template if local inference is unavailable. With Ollama enabled, the local model selects one skill from the candidate's exact profile skill list that best relates to the startup description; the backend assembles the remaining email from profile and sourced company fields. No hosted API or API key is used:
+For the deployed Render backend, add `GEMINI_API_KEY` as a protected Secret environment variable and `GEMINI_MODEL=gemini-3.1-flash-lite` as a Config. See `docs/deployment.md` for setup. The API key stays on Render and is never sent to the browser. The backend sends only education, skills, experience summary, interests, and public founder/company context; it does not send the candidate's name, full resume text, contact details, or internal database IDs. Google's free-tier policy says submitted content may be used to improve its products, so use demo-safe information only and review the current terms before sending personal or confidential data. If Gemini is not configured or unavailable, the backend tries local Ollama and then the deterministic template.
+
+### 4. Optional local AI with Ollama
+
+The backend uses a deterministic template if hosted and local inference are unavailable. With Ollama enabled, the local model selects one skill from the candidate's exact profile skill list that best relates to the startup description; the backend assembles the remaining email from profile and sourced company fields:
 
 ```powershell
 ollama pull qwen2.5:3b
@@ -76,7 +80,7 @@ OLLAMA_MODEL=qwen2.5:3b
 
 Make sure the Ollama service is running, then restart the backend. The backend calls only the local endpoint `http://127.0.0.1:11434`. If the model is not configured or unavailable, it falls back to the local template. Review every model-generated claim before saving.
 
-### 4. Optional SMTP test email
+### 5. Optional SMTP test email
 
 Set these values in `backend/.env`:
 
@@ -109,7 +113,7 @@ python -m compileall app run.py
 python -m pytest tests -q
 ```
 
-The smoke test checks health, seed counts, blank founder emails, profile save, PDF text extraction, matching, local-template email drafting, draft persistence and the test-send recipient guard.
+The smoke tests check health, seed counts, blank founder emails, profile save, PDF text extraction, matching, local-template fallback, mocked Gemini request privacy/key handling, draft persistence and the test-send recipient guard.
 
 ## Project structure
 
@@ -151,7 +155,7 @@ ReachForge/
 
 The current score is a deliberately simple baseline: tokenize candidate skills, interests and experience; compare with the startup name, sector and description; add 13 points per overlap to a base of 48; cap at 98. The UI shows the overlap terms or a clearly labelled sector-alignment fallback. This is not a semantic fit score or a hiring probability.
 
-The optional local model receives the candidate's listed skills and sourced startup sector/description, then must return one exact skill from the input list. The backend validates that selection and assembles the draft from the candidate profile, founder first name and startup facts. This keeps unsupported founder claims out of the generated sentence. When the local model is unavailable or returns an invalid skill, the deterministic template is used. Every draft remains subject to human review.
+Hosted Gemini receives the candidate's education, skills, experience summary and interests plus public founder/company context; the candidate's name and full resume are withheld and injected/retained server-side. Its prompt forbids invented achievements, job openings, or founder claims. If hosted Gemini is not configured or unavailable, the optional local Ollama skill selector is tried; otherwise the deterministic template is used. Every draft remains subject to human review. Free-tier Gemini prompts may be used to improve Google products; see `docs/deployment.md` before using personal or confidential data.
 
 ## Data and founder-email limitations
 
@@ -163,7 +167,7 @@ No direct founder emails are populated or guessed. The methodology explains a so
 
 - Small research sample; source freshness should be checked before any real use. Founder details are limited to public role and company context; full career biographies are not invented.
 - Keyword matching is lexical and not a semantic model.
-- Ollama is optional; when no local model is configured the deterministic template runs.
+- Gemini is optional; when no hosted API key is configured or the API is unavailable, ReachForge tries local Ollama and then the deterministic template.
 - PDF extraction does not automatically classify every resume section.
 - SMTP is not preconfigured and test sends only go to the configured sender.
 - No authentication, multi-user isolation, inbox sync, bounce tracking or automated follow-ups; this is a local assignment MVP, not a production service.
