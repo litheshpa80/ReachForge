@@ -1,6 +1,8 @@
-from sqlalchemy import String, Integer, Text, DateTime, ForeignKey
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+import uuid
 from datetime import datetime, timezone
+
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, Uuid
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
 
@@ -39,8 +41,10 @@ class Founder(Base):
 
 class UserProfile(Base):
     __tablename__ = "profiles"
+    __table_args__ = (UniqueConstraint("user_id", name="uq_profiles_user_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
     name: Mapped[str] = mapped_column(String(120), default="Candidate")
     education: Mapped[str] = mapped_column(Text, default="")
     skills: Mapped[str] = mapped_column(Text, default="")
@@ -55,8 +59,10 @@ class UserProfile(Base):
 
 class EmailDraft(Base):
     __tablename__ = "email_drafts"
+    __table_args__ = (Index("ix_email_drafts_user_id", "user_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
     founder_id: Mapped[int] = mapped_column(ForeignKey("founders.id"))
     subject: Mapped[str] = mapped_column(String(250))
     body: Mapped[str] = mapped_column(Text)
@@ -69,8 +75,10 @@ class EmailDraft(Base):
 
 class OutreachEvent(Base):
     __tablename__ = "outreach_events"
+    __table_args__ = (Index("ix_outreach_events_user_id", "user_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
     founder_id: Mapped[int] = mapped_column(ForeignKey("founders.id"))
     event_type: Mapped[str] = mapped_column(String(60))
     note: Mapped[str] = mapped_column(Text, default="")
@@ -78,3 +86,4 @@ class OutreachEvent(Base):
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
     )
+}
