@@ -1,55 +1,44 @@
-import { timingSafeEqual } from "node:crypto";
+import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-function safeEqual(left: string, right: string): boolean {
-  const a = Buffer.from(left, "utf8");
-  const b = Buffer.from(right, "utf8");
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
-function challenge(): NextResponse {
-  return new NextResponse("ReachForge demo access is protected. Sign in with the demo credentials.", {
-    status: 401,
-    headers: { "WWW-Authenticate": 'Basic realm="ReachForge Demo", charset="UTF-8"' },
+export async function proxy(request: NextRequest) {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!supabaseUrl || !publishableKey) {
+    return new NextResponse("Supabase Auth is not configured. Set the project URL and Publishable key.", { status: 503 });
+  }
+  let response = NextResponse.next({ request });
+  const supabase = createServerClient(supabaseUrl, publishableKey, {
+    cookies: {
+      getAll() { return request.cookies.getAll(); },
+      setAll(cookiesToSet, headers) {
+        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+        response = NextResponse.next({ request });
+        cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+        Object.entries(headers || {}).forEach(([key, value]) => response.headers.set(key, value));
+      },
+    },
   });
-}
-
-export function proxy(request: NextRequest) {
-  const username = process.env.DEMO_USERNAME;
-  const password = process.env.DEMO_PASSWORD;
-
-  // Local development and local production previews remain usable without
-  // deployment secrets. Vercel production fails closed if credentials are missing.
-  if (process.env.VERCEL !== "1" && (!username || !password)) {
-    return NextResponse.next();
+  const { data: { claims } } = await supabase.auth.getClaims();
+  const pathname = request.nextUrl.pathname;
+  const isPublic = pathname === "/login" || pathname.startsWith("/auth/callback");
+  if (pathname.startsWith("/api/")) return response;
+  if (!claims?.sub && !isPublic) {
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/login";
+    loginUrl.searchParams.set("next", pathname);
+    const redirect = NextResponse.redirect(loginUrl);
+    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie.name, cookie.value, cookie));
+    return redirect;
   }
-
-  if (!username || !password) {
-    return new NextResponse("Demo access is not configured. Set DEMO_USERNAME and DEMO_PASSWORD.", {
-      status: 503,
-    });
+  if (claims?.sub && pathname === "/login") {
+    const redirect = NextResponse.redirect(new URL("/", request.url));
+    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie.name, cookie.value, cookie));
+    return redirect;
   }
-
-  const authorization = request.headers.get("authorization") || "";
-  if (!authorization.startsWith("Basic ")) return challenge();
-
-  try {
-    const decoded = Buffer.from(authorization.slice(6), "base64").toString("utf8");
-    const separator = decoded.indexOf(":");
-    if (separator < 0) return challenge();
-
-    const suppliedUser = decoded.slice(0, separator);
-    const suppliedPassword = decoded.slice(separator + 1);
-    if (safeEqual(suppliedUser, username) && safeEqual(suppliedPassword, password)) {
-      return NextResponse.next();
-    }
-  } catch {
-    // Malformed credentials are treated as an authentication failure.
-  }
-
-  return challenge();
+  return response;
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
 };

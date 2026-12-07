@@ -20,7 +20,7 @@ A research-first cold outreach MVP for discovering Indian startup founders and d
 ## Requirements
 
 - Python 3.10+
-- Node.js 20.9+
+- Node.js 22+
 - npm
 - Optional: Gemini API key for hosted AI drafting; Ollama and a local model for local LLM drafting
 
@@ -97,12 +97,13 @@ Test sending is permitted only to the configured `SMTP_USER` address and the sub
 
 - `render.yaml` defines the FastAPI API service for Render.
 - Deploy the Next.js frontend from the `frontend/` directory on Vercel.
-- The production frontend is protected by shared Basic Authentication and forwards API requests through a server-side route; the API token is not exposed to browser code.
-- Set `BACKEND_URL`, `BACKEND_ACCESS_TOKEN`, `DEMO_USERNAME` and `DEMO_PASSWORD` in Vercel. Render generates `API_ACCESS_TOKEN` for the backend.
+- Supabase email/password authentication protects each workspace. Profiles, drafts and outreach history are isolated by user with PostgreSQL RLS; the startup/founder catalog remains shared read-only.
+- The Next.js server-side proxy forwards each signed-in user's verified Supabase access token to FastAPI. The backend verifies it with Supabase Auth and applies the user identity to PostgreSQL RLS.
+- Configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in Vercel, and `SUPABASE_URL` plus `SUPABASE_PUBLISHABLE_KEY` in Render. Keep `BACKEND_ACCESS_TOKEN` server-side; Render generates `API_ACCESS_TOKEN`.
 - Add DATABASE_URL in Render with the Supabase Session pooler connection string so hosted profiles, drafts and events persist.
 - Follow `docs/deployment.md` for the full setup and verification steps.
 
-**Hosted-demo warning:** The hosted API now uses persistent Supabase PostgreSQL, while local development defaults to SQLite. The MVP still has one shared database with no per-user isolation. Anyone with the demo credentials can see or change the same profile, drafts and event log. Use dummy information only. The startup/founder sample is seeded automatically when the database is empty.
+**Hosted-demo note:** The hosted API uses persistent Supabase PostgreSQL. Each account has its own profile, drafts and outreach history, enforced by row-level security. Startup and founder research records are shared and read-only. Use demo-safe profile data and keep all server-side secrets private.
 
 ## Tests
 
@@ -171,7 +172,7 @@ No direct founder emails are populated or guessed. The methodology explains a so
 - Gemini is optional; when no hosted API key is configured or the API is unavailable, ReachForge tries local Ollama and then the deterministic template.
 - PDF extraction does not automatically classify every resume section.
 - SMTP is not preconfigured and test sends only go to the configured sender.
-- No authentication, multi-user isolation, inbox sync, bounce tracking or automated follow-ups; this is a local assignment MVP, not a production service.
+- Inbox sync, bounce tracking, automated follow-ups, account recovery UI and admin/user management are not included. Review Supabase Auth email-confirmation and redirect settings before inviting users.
 
 ## Submission notes
 
