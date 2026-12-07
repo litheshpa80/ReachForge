@@ -31,7 +31,8 @@ load_dotenv(Path(__file__).resolve().parents[1] / '.env')
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    ensure_sqlite_user_columns()\n    Base.metadata.create_all(bind=engine)
+    ensure_sqlite_user_columns()
+    Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
         seed_if_empty(db)
