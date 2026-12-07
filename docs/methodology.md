@@ -1,75 +1,97 @@
-# ReachForge — Methodology
+# ReachForge — Methodology, Data Strategy and Technical Decisions
+
+**Prepared for:** Proofr Founding Full-Stack Tech Internship assignment  
+**Date:** 7 December 2026  
+**Live tool:** https://frontend-opal-nu-91.vercel.app  
+**GitHub:** https://github.com/litheshpa80/ReachForge  
+**Research sample:** 12 Indian startups · 29 founder profiles · 0 founder emails guessed or marked verified
+
+## Submission snapshot
+
+The hosted dashboard has been verified with 12 startups, 29 founders, and one saved draft in the evaluation account. Founder email addresses remain blank. The app creates drafts only and does not contact real founders.
 
 ## Approach
 
-I interpreted the brief as a candidate-first workflow for finding relevant people at Indian startups and preparing a thoughtful first-contact email. The user supplies a professional background; the product presents a small, sourced pool of startups and founders, explains why each may be relevant, and helps the user prepare a personalized introduction.
+I interpreted the brief as a candidate-first workflow: a person shares their professional background, ReachForge identifies relevant people at Indian startups, explains why each person may be worth contacting, and helps the candidate prepare a short, personalised introduction. The user—not an automation—decides whether a draft is accurate and what to do next.
 
-I moved from the brief to a working local MVP by mapping the requested flow into six areas: candidate profile, startup database, founder discovery, match explanations, email drafting and outreach tracking. The Next.js interface communicates with a FastAPI service backed by SQLite. The user can enter profile details, upload a text-based PDF resume for extraction, browse the startup/founder sample, open a sourced founder detail panel showing the public role, company context, location, match reasons and evidence URL, generate and edit drafts, save drafts and record activity. The sample does not invent personal career histories where the source pages do not provide them.
+I translated the minimal brief into six product areas: candidate profile, startup database, founder discovery, match explanations, email drafting, and outreach tracking. The live product supports profile entry and PDF text extraction, startup and founder search, founder detail panels with source links, match reasons, AI-assisted draft creation, editable and saved drafts, and manually recorded outreach events.
 
-I prioritized an end-to-end inspectable sample over broad but shallow integrations. Test sending is explicitly restricted to the configured sender's own address; the app never selects a founder email as a recipient.
+I shipped a hosted version rather than stopping at a local prototype. The frontend is deployed on Vercel, the FastAPI service on Render, and production data is stored in Supabase PostgreSQL. I added email/password sign-in and account-specific data ownership so profiles, drafts, and outreach events are isolated between accounts. Startup and founder research records remain shared and read-only.
+
+The product deliberately favours a small, inspectable research sample over a large directory with weak provenance. The application does not send messages to real founders. A test-send path, where SMTP is configured, is restricted to the signed-in user's own sender address.
 
 ## Data sourcing
 
-The research sample contains **12 Indian startup records and 29 founder profiles** across fintech, e-commerce, developer tools, SaaS, mobility, healthtech and AI. The sample is Bengaluru-heavy but includes Freshworks' Chennai / San Mateo context. Sources are first-party company pages where available, supplemented by IIT Madras Research Park's Ather Energy profile. The source links are stored in the startup and founder records and are visible in the product.
+The current research sample contains **12 Indian startups and 29 founder profiles** across fintech, e-commerce, developer tools, SaaS, mobility, healthtech, and AI. The sample is Bengaluru-heavy and also represents Freshworks' Chennai / San Mateo context. It is a focused demonstration set, not a comprehensive startup directory.
 
-The sample was selected to make the demonstration concrete and varied, not to claim comprehensive market coverage. The sources establish founder/company associations; they do not establish current hiring intent, a warm relationship, or a publicly available direct email. See `docs/data-sourcing.md` for the source-by-source list and caveats.
+I prioritised startups that make the research workflow varied and useful for a candidate exploring Indian technology companies. For each company, the database stores a source URL; founder rows carry the public evidence page used to support the founder/company association. Sources are first-party company leadership, about, newsroom, or investor-relations pages where available, supplemented by the IIT Madras Research Park profile for Ather Energy.
+
+The sample includes Razorpay, Zerodha, Meesho, Postman, PhonePe, Groww, Freshworks, Ather Energy, Sarvam AI, Rapido, Practo, and CRED. See `docs/data-sourcing.md` for the source-by-source register.
+
+These pages support the public association between a person and a company; they do not establish that a person is hiring, that a vacancy exists, that the candidate has a relationship with the founder, or that a direct email address is publicly available. Source pages should be rechecked before any real-world outreach.
 
 ## Email-finding method
 
-No direct founder email addresses are included in the database and no personal addresses are inferred from domain patterns. The discovery procedure I would use is: first check official company leadership, press, careers and contact pages; then check professional profiles and company announcements for a business contact explicitly published for professional enquiries; then consider a licensed provider only after reviewing source provenance, permitted use and retention rules.
+No direct founder email addresses are included in the sample, inferred from domain patterns, or marked as verified. I chose not to guess personal addresses. The proposed operating process is:
 
-For verification, validate syntax and inspect DNS MX records. MX records confirm mail infrastructure for a domain, not the existence of a named mailbox. If permitted, use an email-verification provider and retain its timestamp and result; catch-all, accept-all and unknown results remain unverified. Never send a live message to a founder simply to test an address.
+1. Start with the startup's official website, leadership page, newsroom, careers page, and published contact channels. Prefer a published company recruiting or contact address when an individual's business email is not explicitly public.
+2. Check public founder profiles and company announcements for a business contact explicitly published for professional enquiries. Record the exact source URL, capture date, and context.
+3. If an address is not public, do not guess common patterns. Consider a licensed business-data provider only after checking source provenance, permitted use, geographic coverage, retention, and deletion terms.
+4. Normalize the address and validate syntax. Check the domain's DNS MX records; MX records indicate mail infrastructure but do not prove that a named mailbox exists.
+5. Where permitted, use an email-verification provider and retain its result, timestamp, and confidence. Treat catch-all, accept-all, and unknown results as unverified. Never send a live message simply to test an address.
+6. Maintain a suppression / opt-out list and comply with applicable privacy, anti-spam, and platform rules before running any real campaign.
 
-**Estimated cost per 1,000 founder records:** the planning model assumes six minutes of researcher time per record (100 hours per 1,000) at a loaded labour rate of ₹300/hour, or **₹30,000 labour per 1,000 records**. Public-page research plus open-source syntax/MX checks has an estimated ₹0 direct software fee. Commercial data credits, paid verification, taxes, hosting and connectivity are excluded. At ten minutes per record, the same model is ₹50,000. This is a transparent labour estimate, not a vendor quote, and it does not guarantee that every record yields a direct founder email. The sample contains no verified direct emails.
+**Cost estimate per 1,000 founder records:** the planning model assumes 6 minutes of researcher time per record, or 100 hours per 1,000 records, at a loaded labour rate of INR 300 per hour. Estimated labour is therefore **INR 30,000 per 1,000 records**. Public-page research and open-source syntax / MX checks have an estimated direct software fee of INR 0. This excludes commercial enrichment or verification credits, taxes, hosting, connectivity, and deeper manual investigation. At 10 minutes per record, the same labour model is approximately INR 50,000 per 1,000.
+
+This is a transparent planning assumption, not a vendor quote and not a promise that all records will yield a direct founder email. The current 29-founder sample has no verified direct emails.
 
 ## Matching and personalisation
 
-The current match score is a transparent baseline, not a predictive hiring score. It tokenizes the candidate's skills, interests and experience, checks for overlap with the startup's name, sector and description, and adds 13 points per matching term to a base score of 48, capped at 98. The UI displays the matching terms or a labelled sector-alignment fallback.
+The current ranking is an explainable keyword-overlap baseline, not a predictive hiring score. It tokenises the candidate's skills, interests, and experience, compares those terms with the startup name, sector, and description, adds 13 points for each overlap to a base score of 48, and caps the result at 98. The UI shows matching terms or a clearly labelled sector-alignment fallback.
 
-This approach is explainable and has no paid inference cost, but it is lexical rather than semantic. It may miss synonyms and can overvalue generic words. A stronger version would use role taxonomy, explicit candidate preferences, local embeddings, source-freshness signals and user feedback, while showing the evidence behind each recommendation.
+This method is inexpensive and easy to explain, but it is lexical rather than semantic. It can miss synonyms and may overvalue generic terms. A stronger version would add role taxonomies, explicit candidate preferences, local embeddings, source-freshness signals, and feedback from the candidate while preserving readable evidence for each match.
 
-Email generation has two modes. When `OLLAMA_MODEL` is configured, the backend calls the local Ollama service at `127.0.0.1:11434`. The model chooses one skill from the candidate's exact listed skills that best relates to the startup's sourced sector and description. The backend validates that the returned skill is an exact member of the candidate's skill list, then assembles the email from the candidate profile, founder first name and company database fields. This narrow model task avoids asking a small model to invent founder background or hiring context. If Ollama is unavailable or returns a skill that is not in the candidate's list, the app falls back to a deterministic template. Both modes create drafts only; the user must review and edit before any test send.
+For email drafting, the deployed backend first tries Gemini 3.1 Flash Lite when its server-side key is configured. The prompt receives the candidate's education, skills, experience summary, interests, and public founder / company context. It does not send the candidate's name, full resume text, contact details, or internal database IDs. The prompt instructs the model not to invent achievements, vacancies, personal relationships, or founder facts. The backend inserts the candidate's name after generation. If the hosted request is unavailable, the backend tries the optional local Ollama skill-selection path and then a deterministic template.
+
+The local Ollama path selects one skill from the candidate's exact listed skills that best relates to the startup's sourced sector and description. The backend validates that the selected skill is present in the candidate's profile before assembling the remaining email from stored profile and company facts. Every generation mode creates a draft only. The user must review and edit the text; no founder email is selected as a recipient.
 
 ## Tools and AI used
 
-- ChatGPT was used as a development assistant for planning, code generation, debugging and review.
-- Local inference uses Ollama 0.40.21 with `qwen2.5:3b`; it runs on the developer's machine, does not call a hosted model API and requires no API key. The configured value is `OLLAMA_MODEL=qwen2.5:3b` in the gitignored `backend/.env`.
-- On December 6, 2026, the local model path was verified through the running API: for the Postman sample, the model selected `Python` from the candidate's listed skills and the backend assembled the email from the profile and startup facts. The smoke test separately verifies the deterministic fallback when the model is disabled.
-- PyMuPDF extracts selectable text from PDF resumes. It does not classify every section automatically.
-- Public company and institutional pages provide the startup/founder sample; source URLs are retained in the app.
+- ChatGPT was used as a development assistant for problem breakdown, product planning, code drafting, debugging, documentation, and review. The code and product decisions were iterated against the assignment's workflow rather than copied from the reference product.
+- The local open-source inference option is Ollama with `qwen2.5:3b`. It runs on the developer's machine through Ollama's local HTTP endpoint and does not require a hosted model API key. The local Postman test on 6 December 2026 selected Python from the candidate's listed skills; the backend then assembled the email from the candidate profile and stored company facts. The deterministic template remains available if local inference is not configured or fails validation.
+- The hosted demonstration currently uses Gemini 3.1 Flash Lite through a server-side API key on Render so that email drafting works in the deployed environment. This is an optional hosted enhancement, not a requirement for local operation. The key is kept on the backend and is not included in the repository or browser bundle. Gemini receives only a limited profile summary and public company / founder context; demo-safe information should be used, and the provider's current data-use terms and quotas should be checked before using personal or confidential data.
+- PyMuPDF extracts selectable text from uploaded PDF resumes; it does not automatically classify every resume section.
+- Other tools and services used include Next.js / React, FastAPI, SQLAlchemy, PostgreSQL, Supabase Auth, GitHub, Vercel, and Render.
 
 ## Tech stack and architecture
 
-- **Frontend:** Next.js 16, React 19, TypeScript, Tailwind CSS and Lucide icons.
-- **Backend:** Python 3.12, FastAPI and SQLAlchemy.
-- **Database:** SQLite, stored locally in the backend folder.
-- **Resume extraction:** PyMuPDF.
-- **Optional local model:** Ollama over its local HTTP endpoint.
-- **Email test:** SMTP configured only through local environment variables.
+- **Frontend:** Next.js 16, React 19, TypeScript, Tailwind CSS, and Lucide icons. The frontend is hosted on Vercel and uses Supabase's SSR client for email/password sessions.
+- **Backend:** Python 3.12, FastAPI, SQLAlchemy, and psycopg 3. The API is hosted on Render. A server-side Next.js route forwards the signed-in user's access token to FastAPI; the backend validates the token with Supabase Auth before allowing protected API operations.
+- **Production database:** Supabase PostgreSQL. Local development and tests can use SQLite with no database setup. The backend sets a transaction-local authenticated role and JWT claims for each verified user. PostgreSQL row-level security enforces that profiles, email drafts, and outreach events belong to the signed-in user. Startup and founder records are available to authenticated users as shared read-only research data.
+- **Application tables:** `startups`, `founders`, `profiles`, `email_drafts`, and `outreach_events`. The database contains foreign-key relationships between startups and founders, and between founders and saved drafts / events. A seed routine creates the sample startup and founder data when the database is empty. The production `DATABASE_URL` is stored only in Render environment configuration; Supabase secrets and API keys are not committed to GitHub.
 
-The browser sends requests to the FastAPI API. FastAPI validates request data, calculates match explanations, generates drafts and reads/writes through SQLAlchemy. The database contains startup, founder, profile, draft and outreach-event tables. SQLite keeps setup simple for the assignment; PostgreSQL and background jobs would be appropriate for a multi-user production service.
+The hosted frontend is available at https://frontend-opal-nu-91.vercel.app and the source repository is https://github.com/litheshpa80/ReachForge. The backend service is https://reachforge-api-bjui.onrender.com.
 
 ## Costs
 
-The local MVP uses open-source libraries and a local database. It has no mandatory API spend. The deterministic template path has no per-email model fee. Optional Ollama inference runs on the user's machine; its cost is local compute and electricity rather than a hosted API charge. Optional SMTP sending uses the user's own provider and account limits.
+The current demonstration uses the Render Free web-service tier, Vercel Hobby hosting, and a Supabase project whose project-cost estimate was shown as $0 per month at setup. Free tiers have limits: the Render service can sleep after inactivity, API wake-up can be delayed, and usage or plan terms can change. The database itself is persistent across backend restarts and deployments.
 
-For the data operation, the planning estimate is ₹30,000 labour per 1,000 founder records under the six-minute / ₹300-per-hour assumption described above, excluding vendor data/verification fees. Hosting, domain registration, paid email credits, monitoring and researcher labour beyond this model are not included. At scale, the likely cost drivers are data acquisition and verification, email infrastructure, model inference if hosted, observability, security and compliance.
+The core local workflow has no mandatory hosted inference cost: SQLite, FastAPI, SQLAlchemy, PyMuPDF, and the deterministic template are open-source / local components. Optional Ollama inference uses local compute and electricity. The deployed Gemini integration is usage- and quota-dependent; no fixed Gemini cost is assumed here. The SMTP path is not configured for the hosted demo, and there are no paid data-enrichment or email-verification credits in the sample.
+
+The separate data-research labour estimate is INR 30,000 per 1,000 founder records under the six-minute / INR 300-per-hour assumption described above. At scale, likely cost drivers include verified data acquisition, email infrastructure, hosted model inference if retained, monitoring, security, compliance, and researcher time.
 
 ## Limitations and trade-offs
 
-- The database is a 12-startup / 29-founder research sample, not a complete directory. Founder detail panels show sourced role and company context; complete personal career biographies are not included unless an evidence page supports them.
-- Founder emails are blank; none is marked verified.
-- Source links need to be rechecked before any live use.
-- Match ranking is keyword-based and is not a semantic fit or hiring-probability model.
-- Local model generation is optional and was not exercised in the test run because no Ollama model was installed; the deterministic fallback was tested.
-- PDF extraction returns text and requires the user to review and organize it into profile fields.
-- SMTP test sending requires local credentials and has not been configured; credentials must never be committed.
-- There is no authentication or multi-user isolation. This is a local evaluation MVP, not a production service.
-- Outreach activity is manually recorded. There is no inbox sync, bounce tracking, reply classification or automated follow-up.
-- Founder outreach to real people is disabled by design for the assignment.
+- The database is a 12-startup / 29-founder sample, not a complete directory. Founder details are limited to the public role and company context supported by the source pages; personal career histories are not invented.
+- Founder email addresses are blank; none is guessed or marked verified. Source pages can change and should be revisited before live use. The matching score is keyword-based and is not a semantic fit score or hiring-probability model.
+- Hosted Gemini is an optional deployment enhancement and requires a server-side API key; use demo-safe data and check current provider terms and quotas. Local Ollama is optional and unavailable to the hosted backend unless a separate reachable local inference service is deliberately configured. The deterministic template is the no-model fallback.
+- PDF extraction returns text and still requires the user to review and organise the information. The hosted SMTP service is not configured. The test-send path is intended for the user's own configured address; founder outreach is disabled for the assignment.
+- Outreach activity is manually recorded. There is no inbox sync, bounce tracking, reply classification, automated follow-up, account recovery UI, rate-limit / CAPTCHA layer, or admin user-management interface. Backend regression tests cover account-level data filtering; a separate live two-account walkthrough remains a recommended final privacy check before inviting external users.
 
 ## Beyond the product (brownie points)
 
-I would evolve ReachForge into an evidence-first career outreach workspace. Every recommendation would include source links, source capture time, match reasons and an explanation of uncertainty. A richer startup directory would combine official company pages, accelerator portfolios, verified public registries and opt-in founder submissions, with deduplication and provenance tracking.
+I would evolve ReachForge into an evidence-first career outreach workspace. Each recommendation would include source links, source-capture time, match reasons, and an explanation of uncertainty. The directory would combine official company pages, accelerator portfolios, verified public registries, and opt-in founder submissions, with deduplication and provenance tracking.
 
-I would add role-level opportunity signals, alumni and warm-introduction paths, company watchlists, application briefs and an outreach CRM with reply classification. Matching could use local multilingual embeddings with human-readable evidence for each score. For scale, I would add PostgreSQL, background jobs, rate limiting, audit logs, encrypted secrets, retention controls, suppression lists and data-quality monitoring. The product goal would be relevant, respectful introductions rather than maximizing email volume.
+I would add role-level opportunity signals, alumni and warm-introduction paths, company watchlists, application briefs, and an outreach CRM with reply classification. Matching could progress from keyword overlap to local multilingual embeddings and role taxonomies, while keeping human-readable evidence for each score.
+
+For scale, I would add background jobs, rate limiting, audit logs, encrypted secrets, retention controls, opt-out / suppression management, source-freshness monitoring, and data-quality checks. I would also add a robust account recovery path, abuse controls, consent and privacy workflows, and operational observability. The product goal would be relevant, respectful introductions—not maximising email volume.
