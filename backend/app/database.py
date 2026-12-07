@@ -78,6 +78,10 @@ def set_authenticated_rls_context(session, transaction, connection):
         })
         connection.exec_driver_sql("SET LOCAL ROLE authenticated")
         connection.execute(
+            text("SELECT set_config('request.jwt.claim.sub', :sub, true)"),
+            {"sub": str(user_id)},
+        )
+        connection.execute(
             text("SELECT set_config('request.jwt.claims', :claims, true)"),
             {"claims": claims},
         )
