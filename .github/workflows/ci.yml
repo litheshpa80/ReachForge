@@ -19,10 +19,10 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r backend/requirements.txt pytest httpx
       - name: Compile and test backend
-        working-directory: backend
         run: |
+          cd backend
           python -m compileall app run.py
-          pytest -q
+          python -m pytest tests -q
 
   frontend-build:
     runs-on: ubuntu-latest
