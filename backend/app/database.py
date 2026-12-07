@@ -1,8 +1,9 @@
+import json
 import os
 from pathlib import Path
 
 from dotenv import load_dotenv
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 
@@ -37,6 +38,23 @@ else:
     )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+
+@event.listens_for(SessionLocal, "after_begin")
+def set_authenticated_rls_context(session, transaction, connection):
+    """Run PostgreSQL requests as the Supabase authenticated role with verified JWT claims."""
+    user_id = session.info.get("user_id")
+    if user_id and connection.dialect.name == "postgresql":
+        claims = json.dumps({
+            "sub": str(user_id),
+            "role": "authenticated",
+            "aud": "authenticated",
+        })
+        connection.exec_driver_sql("SET LOCAL ROLE authenticated")
+        connection.execute(
+            text("SELECT set_config('request.jwt.claims', :claims, true)"),
+            {"claims": claims},
+        )
 
 
 class Base(DeclarativeBase):
