@@ -16,8 +16,8 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{
 .sidebar>div:first-child .text-muted{margin-top:5px;color:#a8afd0;font-size:9px;font-weight:700;letter-spacing:.16em}
 .sidebar .nav-label{padding:0 13px;margin:0 0 10px;color:#7d86ac;font-size:9px;font-weight:800;letter-spacing:.18em}
 .sidebar nav{display:grid;gap:6px}
-.sidebar .navitem{min-height:44px;padding:0 13px;border-radius:12px;color:#aeb5d2;font-size:12px;font-weight:650;letter-spacing:.005em;transition:all .18s ease}
-.sidebar .navitem svg{color:#8892bc;transition:color .18s ease}
+.sidebar .navitem{display:flex;align-items:center;justify-content:flex-start;gap:13px;min-height:44px;padding:0 13px;border-radius:12px;color:#aeb5d2;font-size:12px;font-weight:650;letter-spacing:.005em;line-height:1.25;text-align:left;transition:all .18s ease}
+.sidebar .navitem svg{display:block;flex:0 0 18px;width:18px;height:18px;color:#8892bc;transition:color .18s ease}
 .sidebar .navitem:hover{color:#fff;background:rgba(255,255,255,.07);transform:translateX(2px)}
 .sidebar .navitem.active{color:#fff;background:linear-gradient(100deg,rgba(110,99,255,.27),rgba(113,101,238,.12));box-shadow:inset 3px 0 0 #938aff,inset 0 0 0 1px rgba(160,151,255,.16)}
 .sidebar .navitem.active svg{color:#b4aeff}
