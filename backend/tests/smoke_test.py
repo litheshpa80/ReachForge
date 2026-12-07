@@ -8,7 +8,7 @@ from fastapi import Depends
 from fastapi.testclient import TestClient
 
 from app import main as main_module
-from app.database import SessionLocal, get_db
+from app.database import Base, SessionLocal, engine, get_db
 from app.main import app, get_current_user
 from app.models import EmailDraft, OutreachEvent, UserProfile
 
@@ -24,6 +24,7 @@ def auth_dependency(user_id):
 
 
 def cleanup_user(user_id):
+    Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
         db.query(EmailDraft).filter(EmailDraft.user_id == user_id).delete(synchronize_session=False)
@@ -128,7 +129,9 @@ def test_current_user_validates_supabase_user_endpoint(monkeypatch):
     assert captured["authorization"] == "Bearer supabase-test-token"
 
 
-def test_api_rejects_missing_session():
+def test_api_rejects_missing_session(monkeypatch):
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test_key")
     with TestClient(app) as client:
         assert client.get("/api/startups").status_code == 401
 
