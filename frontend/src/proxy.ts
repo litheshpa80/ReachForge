@@ -19,7 +19,8 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  const { data: { claims } } = await supabase.auth.getClaims();
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const claims = claimsData?.claims;
   const pathname = request.nextUrl.pathname;
   const isPublic = pathname === "/login" || pathname.startsWith("/auth/callback");
   if (pathname.startsWith("/api/")) return response;

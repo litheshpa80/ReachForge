@@ -8,7 +8,8 @@ async function forward(request: Request): Promise<Response> {
     return Response.json({ detail: "The server-side API access token is not configured." }, { status: 503 });
   }
   const supabase = await createClient();
-  const { data: { claims }, error: claimsError } = await supabase.auth.getClaims();
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  const claims = claimsData?.claims;
   const { data: { session }, error: sessionError } = await supabase.auth.getSession();
   if (claimsError || sessionError || !claims?.sub || !session?.access_token) {
     return Response.json({ detail: "Your session is missing or expired. Please sign in again." }, { status: 401 });
