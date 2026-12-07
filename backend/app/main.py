@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
-from .database import Base, SessionLocal, engine, get_db
+from .database import Base, SessionLocal, engine, ensure_sqlite_user_columns, get_db
 from .models import EmailDraft, Founder, OutreachEvent, Startup, UserProfile
 from .schemas import EmailIn, EventIn, ProfileIn
 from .seed import seed_if_empty
@@ -31,7 +31,7 @@ load_dotenv(Path(__file__).resolve().parents[1] / '.env')
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    Base.metadata.create_all(bind=engine)
+    ensure_sqlite_user_columns()\n    Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
         seed_if_empty(db)
