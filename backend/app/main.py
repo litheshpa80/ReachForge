@@ -10,10 +10,11 @@ import urllib.request
 from contextlib import asynccontextmanager
 from email.message import EmailMessage
 from pathlib import Path
+from uuid import UUID
 
 import fitz
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import or_
@@ -63,6 +64,51 @@ async def require_api_access_token(request, call_next):
         if not secrets.compare_digest(supplied_token, configured_token):
             return JSONResponse(status_code=401, content={"detail": "Unauthorized"})
     return await call_next(request)
+
+
+def get_current_user(request: Request, db: Session = Depends(get_db)) -> dict:
+    """Validate the caller's Supabase access token and bind its identity to this DB session."""
+    supabase_url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+    publishable_key = (
+        os.getenv("SUPABASE_PUBLISHABLE_KEY", "").strip()
+        or os.getenv("SUPABASE_ANON_KEY", "").strip()
+    )
+    if not supabase_url or not publishable_key:
+        raise HTTPException(503, "Supabase authentication is not configured on the API.")
+
+    authorization = request.headers.get("authorization", "")
+    scheme, _, access_token = authorization.partition(" ")
+    if scheme.lower() != "bearer" or not access_token.strip():
+        raise HTTPException(401, "Sign in to use ReachForge.")
+
+    auth_request = urllib.request.Request(
+        f"{supabase_url}/auth/v1/user",
+        headers={
+            "apikey": publishable_key,
+            "Authorization": f"Bearer {access_token.strip()}",
+            "Accept": "application/json",
+        },
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(auth_request, timeout=12) as response:
+            user_data = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        if exc.code in (400, 401, 403):
+            raise HTTPException(401, "Your session is invalid or expired. Please sign in again.") from exc
+        raise HTTPException(503, "Could not verify your ReachForge session.") from exc
+    except (OSError, ValueError, urllib.error.URLError, TimeoutError) as exc:
+        raise HTTPException(503, "Authentication service is temporarily unavailable.") from exc
+
+    try:
+        user_id = UUID(str(user_data.get("id", "")))
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise HTTPException(401, "Supabase returned an invalid user identity.") from exc
+
+    # Set before the endpoint's first query so PostgreSQL applies RLS as this user.
+    db.info["user_id"] = user_id
+    return {"id": user_id, "email": user_data.get("email")}
+
 
 def _gemini_email(profile: UserProfile, founder: Founder) -> dict | None:
     """Generate a grounded draft with Gemini using minimal, anonymized profile context."""
@@ -248,19 +294,19 @@ def health():
 
 
 @app.get("/api/dashboard")
-def dashboard(db: Session = Depends(get_db)):
+def dashboard(auth_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
     return {
         "startups": db.query(Startup).count(),
         "founders": db.query(Founder).count(),
-        "drafts": db.query(EmailDraft).count(),
-        "events": db.query(OutreachEvent).count(),
+        "drafts": db.query(EmailDraft).filter(EmailDraft.user_id == auth_user["id"]).count(),
+        "events": db.query(OutreachEvent).filter(OutreachEvent.user_id == auth_user["id"]).count(),
         "verified_emails": db.query(Founder).filter(Founder.email.is_not(None), Founder.email_status == "Verified").count(),
     }
 
 
 @app.get("/api/profile")
-def get_profile(db: Session = Depends(get_db)):
-    profile = db.query(UserProfile).first()
+def get_profile(auth_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    profile = db.query(UserProfile).filter(UserProfile.user_id == auth_user["id"]).first()
     if not profile:
         return None
     return {
@@ -275,10 +321,10 @@ def get_profile(db: Session = Depends(get_db)):
 
 
 @app.post("/api/profile")
-def save_profile(data: ProfileIn, db: Session = Depends(get_db)):
-    profile = db.query(UserProfile).first()
+def save_profile(data: ProfileIn, auth_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    profile = db.query(UserProfile).filter(UserProfile.user_id == auth_user["id"]).first()
     if not profile:
-        profile = UserProfile()
+        profile = UserProfile(user_id=auth_user["id"])
         db.add(profile)
     for key, value in data.model_dump().items():
         setattr(profile, key, value)
@@ -295,7 +341,7 @@ def save_profile(data: ProfileIn, db: Session = Depends(get_db)):
 
 
 @app.post("/api/profile/resume")
-def upload_resume(file: UploadFile = File(...)):
+def upload_resume(file: UploadFile = File(...), auth_user: dict = Depends(get_current_user)):
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(400, "Please upload a PDF resume.")
     raw = file.file.read()
@@ -316,7 +362,7 @@ def upload_resume(file: UploadFile = File(...)):
 
 
 @app.get("/api/startups")
-def startups(q: str = "", sector: str = "", db: Session = Depends(get_db)):
+def startups(q: str = "", sector: str = "", auth_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
     query = db.query(Startup).options(joinedload(Startup.founders))
     if q:
         query = query.filter(
@@ -355,9 +401,9 @@ def startups(q: str = "", sector: str = "", db: Session = Depends(get_db)):
 
 
 @app.get("/api/founders")
-def founders(q: str = "", db: Session = Depends(get_db)):
+def founders(q: str = "", auth_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
     rows = db.query(Founder).options(joinedload(Founder.startup)).all()
-    profile = db.query(UserProfile).first()
+    profile = db.query(UserProfile).filter(UserProfile.user_id == auth_user["id"]).first()
     source_text = (
         f"{profile.skills} {profile.interests} {profile.experience}"
         if profile
@@ -396,7 +442,7 @@ def founders(q: str = "", db: Session = Depends(get_db)):
 
 
 @app.post("/api/emails/generate")
-def generate_email(founder_id: int, db: Session = Depends(get_db)):
+def generate_email(founder_id: int, auth_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
     founder = (
         db.query(Founder)
         .options(joinedload(Founder.startup))
@@ -405,7 +451,7 @@ def generate_email(founder_id: int, db: Session = Depends(get_db)):
     )
     if not founder:
         raise HTTPException(404, "Founder not found")
-    profile = db.query(UserProfile).first()
+    profile = db.query(UserProfile).filter(UserProfile.user_id == auth_user["id"]).first()
     if not profile:
         raise HTTPException(400, "Save your profile first")
 
@@ -442,10 +488,10 @@ def generate_email(founder_id: int, db: Session = Depends(get_db)):
 
 
 @app.post("/api/emails")
-def save_email(data: EmailIn, db: Session = Depends(get_db)):
+def save_email(data: EmailIn, auth_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
     if not db.query(Founder).filter(Founder.id == data.founder_id).first():
         raise HTTPException(404, "Founder not found")
-    draft = EmailDraft(founder_id=data.founder_id, subject=data.subject, body=data.body)
+    draft = EmailDraft(user_id=auth_user["id"], founder_id=data.founder_id, subject=data.subject, body=data.body)
     db.add(draft)
     db.commit()
     db.refresh(draft)
@@ -459,8 +505,8 @@ def save_email(data: EmailIn, db: Session = Depends(get_db)):
 
 
 @app.get("/api/emails")
-def list_emails(db: Session = Depends(get_db)):
-    rows = db.query(EmailDraft).order_by(EmailDraft.created_at.desc()).all()
+def list_emails(auth_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = db.query(EmailDraft).filter(EmailDraft.user_id == auth_user["id"]).order_by(EmailDraft.created_at.desc()).all()
     return [
         {
             "id": draft.id,
@@ -475,8 +521,8 @@ def list_emails(db: Session = Depends(get_db)):
 
 
 @app.post("/api/emails/{draft_id}/test-send")
-def test_send(draft_id: int, recipient: str, db: Session = Depends(get_db)):
-    draft = db.query(EmailDraft).filter(EmailDraft.id == draft_id).first()
+def test_send(draft_id: int, recipient: str, auth_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    draft = db.query(EmailDraft).filter(EmailDraft.id == draft_id, EmailDraft.user_id == auth_user["id"]).first()
     if not draft:
         raise HTTPException(404, "Draft not found")
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", recipient):
@@ -514,6 +560,7 @@ def test_send(draft_id: int, recipient: str, db: Session = Depends(get_db)):
 
     draft.status = "Test sent"
     db.add(OutreachEvent(
+        user_id=auth_user["id"],
         founder_id=draft.founder_id,
         event_type="Test sent",
         note=f"Test email sent to {recipient}",
@@ -523,8 +570,8 @@ def test_send(draft_id: int, recipient: str, db: Session = Depends(get_db)):
 
 
 @app.get("/api/events")
-def events(db: Session = Depends(get_db)):
-    rows = db.query(OutreachEvent).order_by(OutreachEvent.created_at.desc()).all()
+def events(auth_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = db.query(OutreachEvent).filter(OutreachEvent.user_id == auth_user["id"]).order_by(OutreachEvent.created_at.desc()).all()
     return [
         {
             "id": event.id,
@@ -538,10 +585,10 @@ def events(db: Session = Depends(get_db)):
 
 
 @app.post("/api/events")
-def add_event(data: EventIn, db: Session = Depends(get_db)):
+def add_event(data: EventIn, auth_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
     if not db.query(Founder).filter(Founder.id == data.founder_id).first():
         raise HTTPException(404, "Founder not found")
-    event = OutreachEvent(**data.model_dump())
+    event = OutreachEvent(user_id=auth_user["id"], **data.model_dump())
     db.add(event)
     db.commit()
     db.refresh(event)
