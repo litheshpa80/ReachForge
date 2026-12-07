@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
-from sqlalchemy import create_engine, event, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 
@@ -36,6 +36,32 @@ else:
         f"sqlite:///{DB_PATH}",
         connect_args={"check_same_thread": False},
     )
+
+def ensure_sqlite_user_columns():
+    """Upgrade an existing local SQLite file without affecting production PostgreSQL."""
+    if engine.dialect.name != "sqlite":
+        return
+
+    table_columns = {
+        "profiles": "user_id",
+        "email_drafts": "user_id",
+        "outreach_events": "user_id",
+    }
+    existing_tables = set(inspect(engine).get_table_names())
+    with engine.begin() as connection:
+        for table_name, column_name in table_columns.items():
+            if table_name not in existing_tables:
+                continue
+            columns = {column["name"] for column in inspect(connection).get_columns(table_name)}
+            if column_name not in columns:
+                connection.exec_driver_sql(
+                    f"ALTER TABLE {table_name} ADD COLUMN {column_name} CHAR(32)"
+                )
+        if "profiles" in existing_tables:
+            connection.exec_driver_sql(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_profiles_user_id ON profiles(user_id)"
+            )
+
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
